@@ -1,0 +1,124 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-ci-cd-service
+  namespace: go-ci-cd-demo
+  labels:
+    app: go-ci-cd-demo
+    version: v1.0.0
+    component: api
+  annotations:
+    # Load Balancer annotations (cloud-specific)
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-internal: "false"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+
+    # Prometheus annotations for service discovery
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
+    prometheus.io/scheme: "http"
+
+    # Health check annotations
+    alb.ingress.kubernetes.io/healthcheck-path: "/health"
+    alb.ingress.kubernetes.io/healthcheck-port: "8080"
+    alb.ingress.kubernetes.io/healthcheck-protocol: "HTTP"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
+
+    # Additional metadata
+    description: "Service for Go CI/CD Demo application"
+    maintainer: "devops-team"
+spec:
+  selector:
+    app: go-ci-cd-demo
+    version: v1.0.0
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8080
+      nodePort: 30080  # Only for NodePort type
+
+    - name: metrics
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+      # This port is for internal monitoring, not exposed externally
+
+    - name: admin
+      protocol: TCP
+      port: 8081
+      targetPort: 8081
+      # Optional: for admin/management endpoints
+
+  # Service type options:
+  # - ClusterIP: Internal only (default)
+  # - NodePort: External access via node IP
+  # - LoadBalancer: Cloud load balancer
+  # - ExternalName: DNS alias
+  type: ClusterIP  # Change to LoadBalancer for external access
+
+  # Session affinity (optional)
+  sessionAffinity: None
+  # sessionAffinity: ClientIP
+  # sessionAffinityConfig:
+  #   clientIP:
+  #     timeoutSeconds: 10800
+
+  # External IPs (if needed)
+  # externalIPs:
+  #   - 192.168.1.100
+
+  # Load Balancer specific settings
+  # loadBalancerIP: "192.168.1.200"  # Specific LB IP
+  # loadBalancerSourceRanges:
+  #   - "203.0.113.0/24"
+  #   - "192.168.1.0/24"
+
+  # Publish not ready addresses (for stateful applications)
+  publishNotReadyAddresses: false
+---
+# Optional: Headless service for stateful applications
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-ci-cd-headless
+  namespace: go-ci-cd-demo
+  labels:
+    app: go-ci-cd-demo
+    component: api
+    service-type: headless
+spec:
+  selector:
+    app: go-ci-cd-demo
+  clusterIP: None  # This makes it headless
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP
+---
+# Optional: External service for monitoring endpoints
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-ci-cd-monitoring
+  namespace: go-ci-cd-demo
+  labels:
+    app: go-ci-cd-demo
+    component: monitoring
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
+spec:
+  selector:
+    app: go-ci-cd-demo
+  ports:
+    - name: metrics
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP
